@@ -1,0 +1,1030 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ASCII Desert Dunes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=IBM+Plex+Mono:wght@400;700&display=swap">
+<style>
+/* Layout: full-bleed ASCII desert; status text top and bottom-left, settings card behind the hamburger bottom-left (full width on phones). Single dark look, same shell as the ASCII snowy night. */
+:root {
+  --bg: #07060a;
+  --hud: #8a8478;
+  --gold: #ffc337;
+  --rec: #ff3b3b;
+  --ink: #f2ece2;
+  --ink-dim: rgba(242, 236, 226, .58);
+  --card: rgba(14, 10, 8, .78);
+  --edge: rgba(242, 236, 226, .14);
+  --accent: #ff9a3c;
+  --font-display: "Chakra Petch", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-data: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  color-scheme: dark;
+}
+html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; }
+[hidden] { display: none !important; }   /* .panel and .nogl set display: grid, which would beat the hidden attribute */
+body { font-family: var(--font-data); color: var(--hud); }
+canvas { display: block; width: 100vw; height: 100vh; cursor: crosshair; touch-action: none; }
+canvas:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.hud { position: fixed; font-size: 12px; line-height: 1.45; pointer-events: none; white-space: pre; }
+#hud-bl { left: 16px; bottom: calc(16px + 44px + 10px + env(safe-area-inset-bottom, 0px)); }
+#hud-tr { right: 12px; top: 10px; color: var(--gold); }
+#hud-tl { left: 12px; top: 10px; color: var(--rec); }
+
+.menu-btn {
+  position: fixed; left: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  width: 44px; height: 44px; display: grid; place-items: center; cursor: pointer;
+  background: var(--card); border: 1px solid var(--edge); border-radius: 12px; color: var(--ink);
+  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+}
+.menu-btn:hover { border-color: var(--ink-dim); }
+.menu-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.menu-btn .bars { position: relative; width: 18px; height: 12px; }
+.menu-btn .bars span {
+  position: absolute; left: 0; width: 100%; height: 2px; border-radius: 2px; background: currentColor;
+  transition: transform .2s ease, opacity .2s ease, top .2s ease;
+}
+.menu-btn .bars span:nth-child(1) { top: 0; }
+.menu-btn .bars span:nth-child(2) { top: 5px; }
+.menu-btn .bars span:nth-child(3) { top: 10px; }
+.menu-btn[aria-expanded="true"] .bars span:nth-child(1) { top: 5px; transform: rotate(45deg); }
+.menu-btn[aria-expanded="true"] .bars span:nth-child(2) { opacity: 0; }
+.menu-btn[aria-expanded="true"] .bars span:nth-child(3) { top: 5px; transform: rotate(-45deg); }
+@media (prefers-reduced-motion: reduce) { .menu-btn .bars span { transition: none; } }
+
+.panel {
+  position: fixed; left: 16px; bottom: calc(16px + 44px + 8px + env(safe-area-inset-bottom, 0px));
+  max-height: calc(100% - 100px); overflow-y: auto;
+  width: min(320px, calc(100% - 32px));
+  display: grid; gap: 10px; padding: 14px;
+  background: var(--card); border: 1px solid var(--edge); border-radius: 12px; color: var(--ink);
+  font-family: var(--font-display);
+  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+}
+.panel h1 { margin: 0; font-size: .95rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.field { display: grid; gap: 4px; }
+.field-label, .row label { font-family: var(--font-data); font-size: .68rem; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-dim); }
+.row { display: grid; grid-template-columns: 82px 1fr 64px; align-items: center; gap: 8px; }
+.row input[type="range"] { width: 100%; accent-color: var(--accent); min-width: 0; }
+.row output { font-family: var(--font-data); font-size: .72rem; text-align: right; font-variant-numeric: tabular-nums; color: var(--ink); }
+.panel input:focus-visible, .seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; padding: 2px; border: 1px solid var(--edge); border-radius: 8px; background: rgba(255, 255, 255, .04); }
+.seg button {
+  font: 500 .8rem/1 var(--font-display); color: var(--ink-dim);
+  background: transparent; border: 0; border-radius: 6px; padding: 7px 6px; cursor: pointer;
+}
+.seg button:hover { color: var(--ink); }
+.seg button[aria-pressed="true"] { color: var(--bg); background: var(--accent); }
+.note { margin: 0; font-family: var(--font-data); font-size: .66rem; line-height: 1.5; color: var(--ink-dim); }
+
+@media (max-width: 480px) {
+  .panel { width: calc(100% - 32px); gap: 8px; padding: 12px; }
+}
+
+.hint {
+  position: fixed; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  margin: 0; max-width: calc(100% - 92px); text-align: right;
+  font-family: var(--font-data); font-size: .7rem; letter-spacing: .04em; color: var(--ink-dim);
+  pointer-events: none; transition: opacity .6s ease;
+}
+.hint.gone { opacity: 0; }
+
+.nogl {
+  position: fixed; inset: 0; display: grid; place-items: center; padding: 16px;
+  text-align: center; color: var(--ink-dim); font-size: .95rem;
+}
+
+/* visit counter (functions/api/visits.js); hidden when the counter cannot be reached */
+.visits {
+  position: fixed; z-index: 20; pointer-events: none;
+  padding: 6px 12px; border-radius: 999px; font: 500 .76rem/1.2 system-ui, sans-serif;
+  color: rgba(255,255,255,.78); background: rgba(16,12,10,.55); border: 1px solid rgba(255,255,255,.14);
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); font-variant-numeric: tabular-nums;
+}
+.visits { left: 16px; top: 16px; }
+@media (max-width: 520px) { .visits { font-size: .7rem; padding: 4px 10px; } }
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="0" aria-label="Sand dunes rolling to the horizon, drawn in coloured ASCII letters: sharp lit crests with shaded faces behind them, sand blowing off the crests, and now and then a camel caravan with riders crossing a dune. Click the sand for a gust of wind."></canvas>
+<div class="visits" id="visits" hidden></div>
+<div class="hud" id="hud-tl"></div>
+<div class="hud" id="hud-tr"></div>
+<div class="hud" id="hud-bl"></div>
+
+<button class="menu-btn" id="menu" type="button" aria-label="Settings" aria-expanded="false" aria-controls="panel">
+  <span class="bars" aria-hidden="true"><span></span><span></span><span></span></span>
+</button>
+
+<form class="panel" id="panel" autocomplete="off" hidden>
+  <h1>ASCII Desert Dunes</h1>
+  <div class="field">
+    <span class="field-label" id="time-label">Time of day</span>
+    <div class="seg" role="group" aria-labelledby="time-label">
+      <button type="button" data-time="day" aria-pressed="true">Day</button>
+      <button type="button" data-time="sunset" aria-pressed="false">Sunset</button>
+      <button type="button" data-time="night" aria-pressed="false">Night</button>
+    </div>
+  </div>
+  <div class="field">
+    <span class="field-label" id="wind-label">Wind</span>
+    <div class="seg" role="group" aria-labelledby="wind-label">
+      <button type="button" data-wind="calm" aria-pressed="false">Calm</button>
+      <button type="button" data-wind="breeze" aria-pressed="true">Breeze</button>
+      <button type="button" data-wind="sandstorm" aria-pressed="false">Sandstorm</button>
+    </div>
+  </div>
+  <div class="field">
+    <span class="field-label" id="car-label">Caravan</span>
+    <div class="seg" role="group" aria-labelledby="car-label">
+      <button type="button" id="caravan">Send a caravan</button>
+    </div>
+  </div>
+  <div class="row"><label for="cell">Cell size</label><input id="cell" type="range" min="0" max="4" step="1" value="1"><output for="cell" id="cell-v">5 px</output></div>
+  <div class="field">
+    <span class="field-label" id="cap-label">Capture</span>
+    <div class="seg" role="group" aria-labelledby="cap-label">
+      <button type="button" id="shot">Screenshot</button>
+      <button type="button" id="rec" aria-pressed="false">Record</button>
+    </div>
+  </div>
+  <p class="note">Click the sand: a gust of wind sweeps it up and lifts plumes off the crests near it. Keys: T time of day · W wind · C caravan · H cell size · S screenshot · V record · Space pause · R restart.</p>
+</form>
+
+<p class="hint" id="hint">Click the sand for a gust of wind</p>
+
+<div class="nogl" id="nogl" hidden>This page needs WebGL. Turn on hardware acceleration in your browser, then reload.</div>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+<script type="module">
+import * as THREE from 'three';
+
+// SIM-START: the simulation. Plain JavaScript (no THREE, no DOM), so checks/sim-check.mjs can cut it out and run it.
+// The Python terminal version ports this block line for line; keep the two in step. The view is WORLD_H units
+// tall with y up from the bottom edge; x runs across, and the dunes keep their size, so a wider view shows more of them.
+const TAU = Math.PI * 2;
+const TIMES = ['day', 'sunset', 'night'];
+const WIND_MODES = ['calm', 'breeze', 'sandstorm'];
+const WIND = { calm: [1.2, 0.04, 0], breeze: [4.5, 0.16, 160], sandstorm: [13, 0.88, 900] };   // wind (units/s), haze, flying grains
+const WORLD_H = 60, HORIZON = 30;
+// Dune ridges, far to near: base height, crest height, wavelength, phase, depth scale, fade into the sky, share of the wind haze
+const LAYERS = [
+  [28.5, 3.4, 47, 0.3, 0.4, 0.5, 1],
+  [22.5, 7.5, 66, 0.72, 0.58, 0.3, 0.8],
+  [12, 13, 92, 0.18, 0.8, 0.1, 0.55],
+  [-3, 14, 118, 0.62, 1, 0, 0.3],
+];
+const CREST = 0.72;              // where the crest sits in each dune's wave: a long windward slope, then a steep lee face
+const RSTEP = 0.1, RX0 = -12;    // ridge tables: one height every RSTEP units from RX0
+const NSTARS = 260, MAX_DUST = 900, MAX_GRAINS = 1600;
+const PLUME_RATE = 9, PLUME_MIN = 0.7;   // grains per second off the crests for each unit of wind above PLUME_MIN
+const GUST_GRAINS = 160, GUST_T = 3, GUST_R = 16, GUST_RATE = 60;
+const CAR_LAYER = 2, CAR_S = 1.15, CAR_SPEED = 2.2, GUIDE_GAP = 6, CAMEL_GAP = 7.4, CAMELS = 5;
+const CAR_LEN = (GUIDE_GAP + (CAMELS - 1) * CAMEL_GAP + 2.5) * CAR_S;
+const CAR_FIRST = [6, 12], CAR_GAP = [40, 60];
+const RIDERS = [true, false, true, false, true];
+const SHIMMER = 0.45;
+// Colours for day, sunset and night; the scene blends them by the time-of-day weights.
+const SKY_T = [[0.1, 0.3, 0.62], [0.13, 0.08, 0.28], [0.008, 0.012, 0.04]];
+const SKY_M = [[0.35, 0.55, 0.8], [0.62, 0.24, 0.3], [0.02, 0.03, 0.08]];
+const SKY_H = [[0.78, 0.8, 0.74], [1.0, 0.58, 0.24], [0.05, 0.07, 0.13]];
+const SAND_LIT = [[1.0, 0.78, 0.46], [1.0, 0.52, 0.22], [0.3, 0.37, 0.55]];
+const SAND_SHADE = [[0.42, 0.25, 0.14], [0.2, 0.06, 0.09], [0.025, 0.035, 0.07]];
+const LIGHT = [[-0.55, 0.83], [0.96, 0.28], [-0.5, 0.86]];   // light direction: high sun, low sunset sun from the right, moon
+const HAZEC = [[0.82, 0.66, 0.46], [0.78, 0.42, 0.26], [0.08, 0.075, 0.1]];
+const RIP = [0, 0, 2.3, 1.8];                                // ripple frequency on each layer (none on the far ones)
+
+function rng(seed) {
+  let a = seed >>> 0;
+  const r = () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  r.uniform = (lo, hi) => lo + (hi - lo) * r();
+  return r;
+}
+function hash2(x, y) {
+  let h = (Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263)) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+function vnoise(x, y) {
+  const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
+  const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+  const a = hash2(xi, yi), b = hash2(xi + 1, yi), c = hash2(xi, yi + 1), d = hash2(xi + 1, yi + 1);
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+}
+const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
+const ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+
+// The crest line of dune layer i at x: a long windward slope that rolls over into a sharp brink, then a steep lee
+// face that eases out at its foot. Value noise varies the spacing and gives every dune its own height.
+function ridge(i, x) {
+  const [base, amp, lam, ph] = LAYERS[i];
+  const u0 = x / lam + ph;
+  const u = u0 + 0.45 * vnoise(u0 * 0.7, i * 7.7 + 1.3);
+  const p = u - Math.floor(u);
+  let prof;
+  if (p < CREST) { const s = p / CREST; prof = s * s * (3 - 2 * s) * (0.75 + 0.25 * s); }
+  else prof = (1 - (p - CREST) / (1 - CREST)) ** 1.7;
+  return base + amp * (0.45 + 0.8 * vnoise(Math.floor(u) * 0.83 + i * 5.3, i * 3.1)) * prof;
+}
+// Dunes seen from in front: the face d units below the skyline at x lines up with the skyline at faceX(i, x, d). The
+// slant and bend change from dune to dune, so the crest lines and slip-face shadows run down the dune in long curves.
+function faceX(i, x, d) {
+  const lam = LAYERS[i][2], k = vnoise(x / lam * 1.3 + i * 4.1, i * 2.3), b = vnoise(x / lam * 0.9 + 17.3, i * 5.9 + 0.7);
+  return x + d * (1.2 * k - 0.2) + 0.09 * d * d * (b - 0.5) + 2.6 * (Math.sin(d * 0.22 + TAU * b) - Math.sin(TAU * b));
+}
+function rAt(sim, i, x) {                 // the same, read from the layer's table
+  const row = sim.R[i], f = (x - RX0) / RSTEP;
+  const k = Math.min(row.length - 2, Math.max(0, Math.floor(f))), t = f - k;
+  return row[k] + (row[k + 1] - row[k]) * t;
+}
+function todW(tod) { return [Math.max(0, 1 - Math.abs(tod)), Math.max(0, 1 - Math.abs(tod - 1)), Math.max(0, 1 - Math.abs(tod - 2))]; }
+function mixW(cols, w) {
+  return [cols[0][0] * w[0] + cols[1][0] * w[1] + cols[2][0] * w[2], cols[0][1] * w[0] + cols[1][1] * w[1] + cols[2][1] * w[2],
+          cols[0][2] * w[0] + cols[1][2] * w[1] + cols[2][2] * w[2]];
+}
+// A coloured thing in the current light: full colour by day, a dark warm silhouette at sunset, a dim blue one at night.
+function shadeOf(c, w) {
+  return [c[0] * (w[0] + 0.3 * w[1] + 0.1 * w[2]) + 0.03 * w[1], c[1] * (w[0] + 0.17 * w[1] + 0.12 * w[2]),
+          c[2] * (w[0] + 0.15 * w[1] + 0.2 * w[2]) + 0.012 * w[2]];
+}
+const hazeCol = (sim) => mixW(HAZEC, sim.w);
+function fog(sim, c, k) {
+  const h = hazeCol(sim), f = sim.haze * k;
+  return [c[0] + (h[0] - c[0]) * f, c[1] + (h[1] - c[1]) * f, c[2] + (h[2] - c[2]) * f];
+}
+
+function makeSim(aspect, seed = 1, time = 'day', wind = 'breeze') {
+  const Wu = WORLD_H * aspect;
+  const sim = { seed, Wu, Hu: WORLD_H, t: 0, r: rng(seed * 977 + 13), time, windMode: wind, tod: TIMES.indexOf(time), w: null,
+                wind: WIND[wind][0], haze: WIND[wind][1], dustN: WIND[wind][2], R: [], crests: [], stars: [], dust: [],
+                grains: [], gusts: [], plumeAcc: 0, car: null };
+  sim.w = todW(sim.tod);
+  const r = sim.r, n = Math.ceil((Wu - 2 * RX0) / RSTEP) + 1;
+  for (let i = 0; i < LAYERS.length; i++) {
+    const row = [];
+    for (let k = 0; k < n; k++) row.push(ridge(i, RX0 + k * RSTEP));
+    sim.R.push(row);
+  }
+  for (let i = 0; i < LAYERS.length; i++) {         // the crests the wind can lift sand from: high points no nearer dune hides
+    const row = sim.R[i];
+    for (let k = 1; k < n - 1; k++) {
+      const x = RX0 + k * RSTEP, h = row[k];
+      if (x < 0 || x > Wu || !(h > row[k - 1] && h >= row[k + 1]) || h - LAYERS[i][0] < 0.3 * LAYERS[i][1]) continue;
+      let seen = true;
+      for (let j = i + 1; j < LAYERS.length; j++) if (h - 0.1 < sim.R[j][k]) seen = false;
+      if (seen) sim.crests.push([i, x, h]);
+    }
+  }
+  for (let k = 0; k < NSTARS; k++) {
+    const x = r() * Wu, y = HORIZON + (WORLD_H - HORIZON) * Math.sqrt(r()), b = 0.25 + 0.75 * r() * r(), ph = r() * TAU, tw = r();
+    let top = -Infinity;
+    for (let i = 0; i < LAYERS.length; i++) top = Math.max(top, rAt(sim, i, x));
+    sim.stars.push({ x, y, b, ph, tw, hidden: y < top + 0.6 });
+  }
+  for (let k = 0; k < MAX_DUST; k++) {
+    const x = r() * Wu, y = WORLD_H * r() ** 1.6, z = r();   // most flying sand skims low over the dunes
+    sim.dust.push({ x, y, z, ph: r() * TAU });
+  }
+  sim.car = { state: 'gone', x: -1000, walk: 0, timer: r.uniform(CAR_FIRST[0], CAR_FIRST[1]) };
+  return sim;
+}
+
+function setTime(sim, t) { if (TIMES.includes(t)) sim.time = t; }
+function setWind(sim, m) { if (WIND_MODES.includes(m)) sim.windMode = m; }
+function stepDust(sim, dt) {
+  const n = Math.floor(sim.dustN), r = sim.r;
+  for (let i = 0; i < n; i++) {
+    const d = sim.dust[i];
+    d.x += sim.wind * (0.5 + 0.9 * d.z) * dt;
+    d.y += (0.8 * Math.sin(sim.t * (0.7 + d.z) + d.ph) - 0.4 * d.z) * dt;
+    if (d.x > sim.Wu + 3 || d.y < -1 || d.y > sim.Hu + 1) { d.x -= sim.Wu + 6; d.y = sim.Hu * r() ** 1.6; }   // back in at the left edge
+  }
+}
+function spawnGrain(sim, c) {
+  const r = sim.r, [i, x, y] = sim.crests[c], s = LAYERS[i][4];
+  const gx = x + (r() - 0.5) * 1.5 * s, gy = y + r() * 0.4 * s;
+  const vx = sim.wind * s * (0.5 + 0.7 * r()), vy = s * (0.5 + 1.2 * r());
+  const life = 1.2 + 2.4 * r();
+  sim.grains.push({ x: gx, y: gy, vx, vy, age: 0, life, s, i });
+}
+function stepGrains(sim, dt) {
+  const r = sim.r;
+  sim.plumeAcc += PLUME_RATE * Math.max(0, sim.wind - PLUME_MIN) * dt;
+  while (sim.plumeAcc >= 1) {                       // sand blown off the crests, more the stronger the wind
+    sim.plumeAcc -= 1;
+    if (sim.crests.length && sim.grains.length < MAX_GRAINS) spawnGrain(sim, Math.floor(r() * sim.crests.length));
+  }
+  for (const g of sim.gusts) {                      // a gust lifts extra plumes off the crests near it for GUST_T s
+    g.age += dt;
+    g.acc += GUST_RATE * Math.max(0, 1 - g.age / GUST_T) * dt;
+    while (g.acc >= 1) {
+      g.acc -= 1;
+      if (g.near.length && sim.grains.length < MAX_GRAINS) spawnGrain(sim, g.near[Math.floor(r() * g.near.length)]);
+    }
+  }
+  sim.gusts = sim.gusts.filter((g) => g.age < GUST_T);
+  for (const g of sim.grains) {
+    g.vx += (sim.wind * g.s * 1.1 - g.vx) * Math.min(1, dt * 0.8);
+    g.vy -= 1.1 * g.s * dt;
+    g.x += g.vx * dt; g.y += g.vy * dt; g.age += dt;
+  }
+  sim.grains = sim.grains.filter((g) => g.age < g.life);
+}
+function stepCaravan(sim, dt) {
+  const c = sim.car;
+  if (c.state === 'gone') {
+    c.timer -= dt;
+    if (c.timer <= 0) { c.state = 'cross'; c.x = -2; c.walk = 0; }
+    return;
+  }
+  c.x += CAR_SPEED * dt;
+  c.walk += 3.6 * dt;
+  if (c.x > sim.Wu + CAR_LEN + 2) { c.state = 'gone'; c.x = -1000; c.timer = sim.r.uniform(CAR_GAP[0], CAR_GAP[1]); }
+}
+function sendCaravan(sim) {
+  if (sim.car.state !== 'gone') return 'the caravan is already crossing';
+  sim.car.timer = 0;
+  return 'a caravan sets off';
+}
+function stepSim(sim, dt) {
+  sim.t += dt;
+  sim.tod += (TIMES.indexOf(sim.time) - sim.tod) * Math.min(1, dt * 0.45);
+  sim.w = todW(sim.tod);
+  const W = WIND[sim.windMode];
+  const gust = sim.windMode === 'sandstorm' ? 1 + 0.3 * Math.sin(sim.t * 0.5) + 0.15 * Math.sin(sim.t * 1.9) : 1 + 0.25 * Math.sin(sim.t * 0.3);
+  sim.wind += (W[0] * gust - sim.wind) * Math.min(1, dt * 0.8);
+  sim.haze += (W[1] - sim.haze) * Math.min(1, dt * 0.6);
+  sim.dustN += (W[2] - sim.dustN) * Math.min(1, dt * 0.6);
+  stepDust(sim, dt);
+  stepGrains(sim, dt);
+  stepCaravan(sim, dt);
+}
+
+// A click at (x, y): a gust sweeps up the sand there and lifts plumes off the crests near it.
+function poke(sim, x, y) {
+  const r = sim.r;
+  for (let n = 0; n < GUST_GRAINS && sim.grains.length < MAX_GRAINS; n++) {
+    const a = r() * TAU, sp = 3 + 6 * r();
+    const gx = x + (r() - 0.5) * 2, gy = y + r() * 1.2;
+    const life = 0.8 + 1.6 * r();
+    sim.grains.push({ x: gx, y: gy, vx: Math.cos(a) * sp + sim.wind, vy: Math.abs(Math.sin(a)) * sp * 0.7 + 0.8, age: 0, life, s: 1, i: LAYERS.length - 1 });
+  }
+  const near = [];
+  for (let k = 0; k < sim.crests.length; k++) {
+    if (Math.hypot(sim.crests[k][1] - x, sim.crests[k][2] - y) < GUST_R) near.push(k);
+  }
+  sim.gusts.push({ x, y, age: 0, acc: 0, near });
+  return near.length ? 'a gust lifts sand off the crests' : 'a gust sweeps the sand';
+}
+
+// The sun follows the time of day: high by day, drifting slowly, low and large at sunset, below the dunes at night,
+// when the moon is up.
+function skyBodies(sim) {
+  const W = sim.Wu, a = sim.tod, drift = Math.sin(sim.t * TAU / 300);
+  let sx, sy, sr;
+  if (a <= 1) {
+    const e = ss(0, 1, a);
+    sx = W * (0.36 + 0.07 * drift * (1 - e) + 0.36 * e);
+    sy = 50 + 1.5 * drift * (1 - e) + (HORIZON + 4 - 50) * e - 1.2 * (0.5 + 0.5 * drift) * e;
+    sr = 2.6 + 1.8 * e;
+  } else {
+    const e = ss(1, 2, a);
+    sx = W * (0.72 + 0.06 * e);
+    sy = HORIZON + 4 - 1.2 * (0.5 + 0.5 * drift) * (1 - e) - 18 * e;
+    sr = 4.4;
+  }
+  const e = ss(0, 1, a);
+  const m = ss(1, 2, a);
+  return { sun: [sx, sy, sr], sunCol: [1.3, 1.18 - 0.6 * e, 0.92 - 0.7 * e],
+           moon: [W * (0.2 + 0.05 * m), HORIZON - 14 + (48 - HORIZON + 14) * m + 0.8 * drift * m, 2.3] };
+}
+
+const carText = (sim) => (sim.car.state === 'gone' ? `caravan in ${Math.ceil(sim.car.timer)} s` : 'caravan crossing');
+function statusText(sim) {
+  return `desert dunes · ${sim.time} · ${sim.windMode} · ${carText(sim)} · ${sim.grains.length} grains in the air`;
+}
+
+// ---- drawing as points: push(x, y, r, g, b, size, layer). Layers, back to front: 0 stars, 1 dry grass,
+// 2 the caravan, 3 sand grains, 4 flying sand (round), 5 soft additive glow.
+const CAMEL = [0.6, 0.42, 0.25], CAMEL_DARK = [0.42, 0.28, 0.16], ROBE = [0.86, 0.84, 0.78], WRAP = [0.14, 0.24, 0.62];
+const SKIN = [0.42, 0.27, 0.17], ROPE = [0.3, 0.2, 0.11], SACK = [0.62, 0.5, 0.34], DARK = [0.12, 0.08, 0.05];
+const BLANKETS = [[0.72, 0.12, 0.1], [0.15, 0.26, 0.6], [0.8, 0.52, 0.1], [0.52, 0.1, 0.36], [0.1, 0.46, 0.42]];
+const DRY = [0.36, 0.27, 0.12];
+function blob(P, cx, cy, rx, ry, st, col) {
+  for (let gy = -ry; gy < ry; gy += st) {
+    for (let gx = -rx; gx < rx; gx += st) {
+      const a = gx / rx, b = gy / ry;
+      if (a * a + b * b < 1) P(cx + gx, cy + gy, col);
+    }
+  }
+}
+function seg(P, x0, y0, x1, y1, w, col) {
+  const len = Math.hypot(x1 - x0, y1 - y0), n = Math.max(1, Math.ceil(len / 0.18 - 1e-9)), m = Math.max(1, Math.ceil(w / 0.18 - 1e-9));
+  const nx = -(y1 - y0) / (len || 1), ny = (x1 - x0) / (len || 1);
+  for (let a = 0; a <= n; a++) {
+    const t = a / n, x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t;
+    for (let b = 0; b < m; b++) {
+      const o = (m === 1 ? 0 : b / (m - 1) - 0.5) * w;
+      P(x + nx * o, y + ny * o, col);
+    }
+  }
+}
+// Every caravan point is in front of dune layer CAR_LAYER; skip the ones a nearer dune hides.
+function carPut(sim, push, cx, g) {
+  return (lx, ly, col) => {
+    const X = cx + lx * CAR_S, Y = g + ly * CAR_S;
+    if (Y >= rAt(sim, 3, X)) push(X, Y, col[0], col[1], col[2], 0.3 * CAR_S, 2);
+  };
+}
+function camelPose(sim, k) {
+  const c = sim.car, cx = c.x - (GUIDE_GAP + k * CAMEL_GAP) * CAR_S, wk = c.walk + k * 1.3;
+  return { cx, g: rAt(sim, CAR_LAYER, cx), wk, bob: 0.07 * Math.sin(wk * 2), hb: 0.12 * Math.sin(wk * 2 + 1) };
+}
+function emitCamel(sim, push, k, cols) {
+  const { cx, g, wk, bob, hb } = camelPose(sim, k);
+  const P = carPut(sim, push, cx, g);
+  const B = (lx, ly, col) => P(lx, ly + bob, col);   // the body bobs as it walks
+  const legs = [[1.15, Math.PI], [-1.45, Math.PI], [1.45, 0], [-1.15, 0]];   // a pacing gait: both legs on a side move together; far side first
+  for (let j = 0; j < 4; j++) {
+    const [lx, ph] = legs[j], sw = Math.sin(wk + ph), lift = 0.4 * Math.max(0, Math.cos(wk + ph));
+    const fx = lx + 0.6 * sw, fy = (rAt(sim, CAR_LAYER, cx + fx * CAR_S) - g) / CAR_S + lift;
+    const kx = (lx + fx) / 2 + 0.15, ky = (2.75 + bob + fy) / 2 + 0.1, col = j < 2 ? cols.dark : cols.fur;
+    seg(P, lx, 2.75 + bob, kx, ky, 0.34, col);
+    seg(P, kx, ky, fx, fy, 0.24, col);
+  }
+  blob(B, 0, 3.25, 1.95, 0.75, 0.2, cols.fur);       // body, belly, hump and chest
+  blob(B, 0.1, 2.95, 1.45, 0.45, 0.2, cols.fur);
+  blob(B, -0.15, 3.95, 1.15, 0.95, 0.2, cols.fur);
+  blob(B, 1.55, 3.3, 0.62, 0.62, 0.2, cols.fur);
+  const neck = [[1.75, 3.55], [2.45, 3.05], [2.95, 3.35 + hb * 0.5], [3.2, 4.25 + hb]], nw = [0.7, 0.55, 0.46];
+  for (let j = 0; j < 3; j++) seg(B, neck[j][0], neck[j][1], neck[j + 1][0], neck[j + 1][1], nw[j], cols.fur);
+  blob(B, 3.55, 4.42 + hb, 0.56, 0.26, 0.16, cols.fur);   // head, brow and ear
+  blob(B, 3.28, 4.55 + hb, 0.3, 0.24, 0.16, cols.fur);
+  seg(B, 3.15, 4.72 + hb, 3.05, 4.95 + hb, 0.12, cols.dark);
+  seg(B, -1.95, 3.45, -2.15 + 0.12 * Math.sin(wk * 1.5), 2.45, 0.16, cols.dark);   // tail
+  const bl = cols.blankets[k];
+  for (let ly = 3.5; ly < 4.2; ly += 0.16) {          // the saddle blanket, with a stripe and tassels
+    for (let lx = -1.2; lx < 0.95; lx += 0.16) B(lx, ly, (ly - 3.5) % 0.48 < 0.16 ? cols.trim : bl);
+  }
+  for (let lx = -1.1; lx < 0.95; lx += 0.42) B(lx, 3.36, cols.trim);
+  if (RIDERS[k]) {
+    seg(B, -0.75, 4.95, 0.45, 4.95, 0.2, cols.dark);   // saddle and pommel
+    seg(B, 0.42, 4.95, 0.5, 5.35, 0.14, cols.dark);
+    seg(B, 0.0, 5.15, 0.42, 4.3, 0.26, cols.robe);     // the rider: leg, robe, arm, head and head wrap
+    blob(B, -0.15, 5.75, 0.4, 0.72, 0.16, cols.robe);
+    seg(B, 0.05, 6.0, 0.55, 5.3, 0.18, cols.robe);
+    blob(B, -0.05, 6.62, 0.27, 0.3, 0.14, cols.skin);
+    blob(B, -0.1, 6.85, 0.34, 0.2, 0.14, cols.wrap);
+    seg(B, -0.35, 6.75, -0.75 - 0.03 * sim.wind, 6.3 + 0.08 * Math.sin(sim.t * 6 + k), 0.14, cols.wrap);
+  } else {
+    blob(B, -0.25, 4.95, 0.95, 0.4, 0.16, bl);         // a rolled carpet on top and sacks either side
+    blob(B, -0.7, 3.8, 0.42, 0.55, 0.16, cols.sack);
+    blob(B, 0.5, 3.85, 0.38, 0.5, 0.16, cols.sack);
+  }
+}
+function emitGuide(sim, push, cols) {
+  const c = sim.car, gx = c.x, g = rAt(sim, CAR_LAYER, gx), P = carPut(sim, push, gx, g);
+  for (const ph of [Math.PI, 0]) {
+    const sw = 0.45 * Math.sin(c.walk * 1.4 + ph), fy = (rAt(sim, CAR_LAYER, gx + sw * CAR_S) - g) / CAR_S + 0.25 * Math.max(0, Math.cos(c.walk * 1.4 + ph));
+    seg(P, 0, 1.8, sw, fy, 0.24, ph ? cols.dark : cols.robe);
+  }
+  for (let ly = 0.8; ly < 3.2; ly += 0.15) {         // a robe that widens toward the hem
+    const hw = 0.28 + 0.22 * (3.2 - ly) / 2.4;
+    for (let lx = -hw; lx < hw; lx += 0.15) P(lx, ly, cols.robe);
+  }
+  seg(P, -0.1, 3.0, -0.5, 2.5, 0.16, cols.robe);      // one arm back, holding the lead rope
+  seg(P, 0.1, 3.0, 0.45, 2.45, 0.16, cols.robe);      // the other forward, with a lantern
+  blob(P, 0.05, 3.55, 0.26, 0.3, 0.13, cols.skin);
+  blob(P, 0.0, 3.78, 0.32, 0.2, 0.13, cols.wrap);
+  seg(P, -0.25, 3.7, -0.6 - 0.03 * sim.wind, 3.3 + 0.08 * Math.sin(sim.t * 6), 0.13, cols.wrap);
+  seg(P, 0.47, 2.45, 0.47, 2.3, 0.08, cols.dark);
+  for (let ly = 1.85; ly < 2.3; ly += 0.1) {
+    for (let lx = 0.36; lx < 0.6; lx += 0.1) P(lx, ly, cols.lamp);
+  }
+}
+function rope(sim, push, x0, y0, x1, y1, col) {
+  const len = Math.hypot(x1 - x0, y1 - y0), n = Math.max(1, Math.ceil(len / 0.16));
+  for (let a = 0; a <= n; a++) {
+    const t = a / n, x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t - 0.35 * CAR_S * 4 * t * (1 - t);
+    if (y >= rAt(sim, 3, x)) push(x, y, col[0], col[1], col[2], 0.2, 2);
+  }
+}
+function emitCaravan(sim, push) {
+  const c = sim.car;
+  if (c.state === 'gone') return;
+  const w = sim.w, k = LAYERS[CAR_LAYER][6], C = (col) => fog(sim, shadeOf(col, w), k), S = CAR_S;
+  const night = w[2], flick = 0.9 + 0.1 * Math.sin(sim.t * 13) * Math.sin(sim.t * 7.3);
+  const cols = { fur: C(CAMEL), dark: C(CAMEL_DARK), robe: C(ROBE), wrap: C(WRAP), skin: C(SKIN), trim: C(DARK), sack: C(SACK),
+                 blankets: BLANKETS.map(C), lamp: [0.2 + 0.85 * night * flick, 0.14 + 0.6 * night * flick, 0.08 + 0.25 * night * flick] };
+  const rc = C(ROPE);
+  if (c.x > -6 && c.x < sim.Wu + 6) emitGuide(sim, push, cols);
+  for (let i = 0; i < CAMELS; i++) {
+    const p = camelPose(sim, i);
+    if (p.cx > -8 && p.cx < sim.Wu + 8) emitCamel(sim, push, i, cols);
+  }
+  const gx = c.x, gg = rAt(sim, CAR_LAYER, gx), p0 = camelPose(sim, 0);   // ropes: the guide's hand to the first nose, each tail to the next nose
+  rope(sim, push, gx - 0.5 * S, gg + 2.5 * S, p0.cx + 3.95 * S, p0.g + (4.38 + p0.bob + p0.hb) * S, rc);
+  for (let i = 0; i < CAMELS - 1; i++) {
+    const a = camelPose(sim, i), b = camelPose(sim, i + 1);
+    if (a.cx < -10 || b.cx > sim.Wu + 10) continue;
+    rope(sim, push, a.cx - 1.95 * S, a.g + (3.4 + a.bob) * S, b.cx + 3.95 * S, b.g + (4.38 + b.bob + b.hb) * S, rc);
+  }
+  if (night > 0.02) {                                 // the lantern's glow at night
+    const lx = gx + 0.48 * S, ly = gg + 2.07 * S;
+    push(lx, ly, 0.95 * night * flick, 0.55 * night * flick, 0.2 * night * flick, 9, 5);
+    push(lx, ly, 0.6 * night * flick, 0.45 * night * flick, 0.25 * night * flick, 3, 5);
+  }
+}
+function emitStars(sim, push) {
+  const wn = sim.w[2];
+  if (wn < 0.01) return;
+  const mo = skyBodies(sim).moon;
+  for (const s of sim.stars) {
+    if (s.hidden || Math.hypot(s.x - mo[0], s.y - mo[1]) < mo[2] + 0.6) continue;
+    const k = s.b * (0.65 + 0.35 * Math.sin(sim.t * (1.2 + 2.5 * s.tw) + s.ph)) * wn * (1 - 0.95 * sim.haze);
+    if (k < 0.02) continue;
+    push(s.x, s.y, k * 0.9, k * 0.93, k, 0.2 + 0.22 * s.b, 0);
+  }
+}
+function emitGrains(sim, push) {
+  const lit = mixW(SAND_LIT, sim.w);
+  for (const g of sim.grains) {
+    let hid = false;
+    for (let j = g.i + 1; j < LAYERS.length; j++) if (g.y < rAt(sim, j, g.x)) hid = true;
+    if (hid) continue;
+    const k = 0.8 + 0.5 * (1 - g.age / g.life), c = fog(sim, [lit[0] * k + 0.12, lit[1] * k + 0.1, lit[2] * k + 0.08], LAYERS[g.i][6]);   // paler than the sand
+    push(g.x, g.y, c[0], c[1], c[2], 0.24 + 0.3 * g.s, 3);
+  }
+}
+function emitDust(sim, push) {
+  const n = Math.floor(sim.dustN), h = hazeCol(sim), top = 32 + 30 * ss(6, 11, sim.wind);   // light winds keep the sand low
+  for (let i = 0; i < n; i++) {
+    const d = sim.dust[i], k = 0.75 + 0.6 * d.z, size = 0.16 + 0.34 * d.z;
+    if (d.y > top) continue;
+    push(d.x, d.y, h[0] * k, h[1] * k, h[2] * k, size, 4);
+    if (sim.wind > 6 && d.z > 0.55) push(d.x - 0.06 * sim.wind * d.z, d.y, h[0] * k * 0.6, h[1] * k * 0.6, h[2] * k * 0.6, size * 0.8, 4);   // streak
+  }
+}
+// Dry grass on the two nearest dunes, in the current light.
+function emitGrass(sim, push) {
+  const c = shadeOf(DRY, sim.w);
+  for (const [i, n] of [[2, 4], [3, 6]]) {
+    const f = fog(sim, c, LAYERS[i][6]);
+    const s = LAYERS[i][4];
+    for (let k = 0; k < n; k++) {
+      const x = (k + 0.15 + 0.7 * hash2(k, i * 7 + 2)) * sim.Wu / n, y = rAt(sim, i, x) - 0.15 * s;
+      if (i === 2 && y < rAt(sim, 3, x)) continue;
+      const blades = 6 + Math.floor(hash2(k, i + 40) * 5);
+      for (let b = 0; b < blades; b++) {
+        const a = Math.PI / 2 + (b / (blades - 1) - 0.5) * 1.5 + 0.2 * (hash2(b, k + i * 31) - 0.5);
+        const len = (1.4 + 1.4 * hash2(b + 9, k + i * 17)) * s;
+        for (let t = 0; t <= len; t += 0.15) push(x + Math.cos(a) * t, y + Math.sin(a) * t, f[0], f[1], f[2], 0.16 * s, 1);
+      }
+    }
+  }
+}
+// Everything drawn as points changes with the light, so all of it is rebuilt every frame.
+function emitDynamic(sim, push) {
+  emitStars(sim, push);
+  emitGrass(sim, push);
+  emitCaravan(sim, push);
+  emitGrains(sim, push);
+  emitDust(sim, push);
+}
+// SIM-END
+
+// ---------- config ----------
+const params = new URLSearchParams(location.search);
+const RAMP = ' .,:-~=+*vxo%#&W@';
+const CELL_SIZES = [4, 5, 6, 8, 10];
+const SEED = 1;
+const LAYER_MAX = [400, 4000, 7000, 1800, 2000, 40];
+// Colour management off before the first THREE.Color is built, so colours reach the shaders unchanged.
+THREE.ColorManagement.enabled = false;
+const BG = new THREE.Color(0x07060a);
+
+const state = {
+  time: TIMES.includes(params.get('time')) ? params.get('time') : 'day',
+  wind: WIND_MODES.includes(params.get('wind')) ? params.get('wind') : 'breeze',
+  paused: false, cellIdx: 1, recording: false,
+};
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+if (reduceMotion.matches) state.paused = true;
+
+// ---------- renderer + ASCII pass ----------
+const canvas = document.getElementById('c');
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: false, preserveDrawingBuffer: false });
+} catch (err) {
+  document.getElementById('nogl').hidden = false;
+  throw err;
+}
+renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+
+let rt = null, grid = { cols: 1, rows: 1, cw: 8, ch: 14 }, aspect = 1;
+const asciiUniforms = {
+  uScene: { value: null }, uAtlas: { value: null }, uGrid: { value: new THREE.Vector2() },
+  uCell: { value: new THREE.Vector2() }, uCount: { value: RAMP.length }, uBg: { value: BG },
+};
+const asciiMat = new THREE.ShaderMaterial({
+  uniforms: asciiUniforms,
+  vertexShader: `void main(){ gl_Position = vec4(position.xy, 0.0, 1.0); }`,
+  fragmentShader: `
+    uniform sampler2D uScene, uAtlas; uniform vec2 uGrid, uCell; uniform float uCount; uniform vec3 uBg;
+    void main(){
+      vec2 cell = floor(gl_FragCoord.xy / uCell);
+      vec3 c = texture2D(uScene, (cell + 0.5) / uGrid).rgb;
+      float lum = max(max(c.r, c.g), c.b);
+      float idx = floor(clamp(pow(lum, 0.75) * 1.1, 0.0, 0.999) * uCount);
+      vec2 local = fract(gl_FragCoord.xy / uCell);
+      float g = texture2D(uAtlas, vec2((idx + local.x) / uCount, local.y)).a;
+      vec3 col = c / max(lum, 1e-3) * (0.45 + 0.75 * lum);
+      gl_FragColor = vec4(mix(uBg, col, g), 1.0);
+    }`,
+  depthTest: false, depthWrite: false,
+});
+const asciiScene = new THREE.Scene();
+asciiScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), asciiMat));
+const screenCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+
+function buildAtlas(cw, ch) {
+  const cv = document.createElement('canvas');
+  cv.width = cw * RAMP.length; cv.height = ch;
+  const ctx = cv.getContext('2d');
+  ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = `bold ${Math.round(ch * 0.82)}px Menlo, Consolas, "DejaVu Sans Mono", monospace`;
+  [...RAMP].forEach((s, i) => ctx.fillText(s, i * cw + cw / 2, ch / 2 + 1));
+  const tex = new THREE.CanvasTexture(cv);
+  tex.minFilter = tex.magFilter = THREE.NearestFilter;
+  tex.generateMipmaps = false;
+  return tex;
+}
+
+// ---------- desert scene: sky, sun, moon and dunes (one shader), then six point layers ----------
+// The shader uses a GLSL port of the SIM block's hash2, vnoise and ridge (unsigned 32-bit maths, as in WebGL 2), the
+// same maths as the terminal version's static cells.
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x000000);
+const camera = new THREE.OrthographicCamera(0, 1, WORLD_H, 0, -1, 1);
+const F = (v) => (Number.isInteger(v) ? `${v}.0` : String(v));   // a JS number as a GLSL float literal
+const V3 = (c) => `vec3(${c.map(F).join(', ')})`;
+const ARR3 = (name, list) => `const vec3 ${name}[3] = vec3[3](${list.map(V3).join(', ')});`;
+
+const duneUniforms = {
+  uSize: { value: new THREE.Vector2(1, WORLD_H) }, uW: { value: new THREE.Vector3(1, 0, 0) }, uHaze: { value: 0 },
+  uHazeCol: { value: new THREE.Vector3() }, uTime: { value: 0 }, uSun: { value: new THREE.Vector3() },
+  uSunCol: { value: new THREE.Vector3() }, uMoon: { value: new THREE.Vector3() },
+};
+const duneMat = new THREE.ShaderMaterial({
+  uniforms: duneUniforms, depthTest: false, depthWrite: false,
+  vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: `
+    precision highp float; precision highp int;
+    uniform vec2 uSize; uniform vec3 uW; uniform float uHaze, uTime; uniform vec3 uHazeCol, uSun, uSunCol, uMoon;
+    varying vec2 vUv;
+    const float HORIZON = ${F(HORIZON)}, CREST = ${F(CREST)}, SHIMMER = ${F(SHIMMER)}, TAU = ${F(TAU)};
+    const vec4 LAY[4] = vec4[4](${LAYERS.map((l) => `vec4(${l.slice(0, 4).map(F).join(', ')})`).join(', ')});
+    const vec3 LAY2[4] = vec3[4](${LAYERS.map((l) => V3(l.slice(4))).join(', ')});
+    const float RIP[4] = float[4](${RIP.map(F).join(', ')});
+    const vec2 LIGHT[3] = vec2[3](${LIGHT.map((l) => `vec2(${l.map(F).join(', ')})`).join(', ')});
+    ${ARR3('SKY_T', SKY_T)} ${ARR3('SKY_M', SKY_M)} ${ARR3('SKY_H', SKY_H)}
+    ${ARR3('SAND_LIT', SAND_LIT)} ${ARR3('SAND_SHADE', SAND_SHADE)}
+    float hash2(int x, int y){ uint h = uint(x) * 374761393u + uint(y) * 668265263u; h = (h ^ (h >> 13u)) * 1274126177u;
+      return float(h ^ (h >> 16u)) / 4294967296.0; }
+    float vnoise(float x, float y){ float xi = floor(x), yi = floor(y), xf = x - xi, yf = y - yi;
+      float u = xf * xf * (3.0 - 2.0 * xf), v = yf * yf * (3.0 - 2.0 * yf); int X = int(xi), Y = int(yi);
+      float a = hash2(X, Y), b = hash2(X + 1, Y), c = hash2(X, Y + 1), d = hash2(X + 1, Y + 1);
+      return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; }
+    float ss(float a, float b, float x){ float t = clamp((x - a) / (b - a), 0.0, 1.0); return t * t * (3.0 - 2.0 * t); }
+    float ridge(int i, float x){
+      vec4 L = LAY[i]; float fi = float(i);
+      float u0 = x / L.z + L.w;
+      float u = u0 + 0.45 * vnoise(u0 * 0.7, fi * 7.7 + 1.3);
+      float p = u - floor(u), prof;
+      if (p < CREST) { float s = p / CREST; prof = s * s * (3.0 - 2.0 * s) * (0.75 + 0.25 * s); }
+      else prof = pow(1.0 - (p - CREST) / (1.0 - CREST), 1.7);
+      return L.x + L.y * (0.45 + 0.8 * vnoise(floor(u) * 0.83 + fi * 5.3, fi * 3.1)) * prof;
+    }
+    float faceX(int i, float x, float d){
+      float lam = LAY[i].z, fi = float(i), k = vnoise(x / lam * 1.3 + fi * 4.1, fi * 2.3), b = vnoise(x / lam * 0.9 + 17.3, fi * 5.9 + 0.7);
+      return x + d * (1.2 * k - 0.2) + 0.09 * d * d * (b - 0.5) + 2.6 * (sin(d * 0.22 + TAU * b) - sin(TAU * b));
+    }
+    vec3 skyCol(int k, float y){
+      float t = clamp((y - HORIZON) / (uSize.y - HORIZON), 0.0, 1.0);
+      return mix(mix(SKY_H[k], SKY_M[k], ss(0.0, 0.35, t)), SKY_T[k], ss(0.3, 1.0, t));
+    }
+    vec3 duneCol(int k, int i, float x, float d, float slope, float crest, float above){   // d: depth below the crest; above: height over the nearer crest
+      vec2 n = normalize(vec2(-slope, 1.0));
+      float dif = max(0.0, dot(n, LIGHT[k]));
+      float lit = 0.7 * ss(0.35, 0.5, dif) + 0.3 * dif;            // a crisp edge between the lit and shaded faces
+      vec3 c = mix(SAND_SHADE[k], SAND_LIT[k], lit);
+      c *= 1.0 - 0.42 * ss(0.0, 0.75 * LAY[i].y, d);               // darker down in the troughs
+      c *= 1.0 - 0.35 * (1.0 - ss(0.0, 1.6, above));               // and just behind a nearer crest
+      if (RIP[i] > 0.0) {                                           // wind ripples along the faces
+        float rp = sin((d + 0.8 * vnoise(x * 0.12, float(i) * 3.0)) * RIP[i]);
+        c *= 1.0 - 0.1 * ss(0.5, 1.0, rp) * lit;
+      }
+      if (crest > 0.5 || d < 0.25 + 0.35 * LAY2[i].x) c = mix(c, SAND_LIT[k] * 1.2, 0.7 * max(lit, 0.45));   // the bright crest lines
+      return mix(c, SKY_H[k], LAY2[i].y);                          // far dunes fade into the sky
+    }
+    void main(){
+      vec2 p = vUv * uSize; float x = p.x, y = p.y;
+      x += SHIMMER * uW.x * sin(y * 5.0 + uTime * 7.0) * max(0.0, 1.0 - abs(y - HORIZON - 1.0) / 4.0);   // heat shimmer by day
+      int li = -1; float r = 0.0, near = -100.0;
+      for (int i = 3; i >= 0; i--) { float ri = ridge(i, x); if (y < ri) { li = i; r = ri; break; } near = max(near, ri); }
+      vec3 col; float hzw = 1.0;
+      if (li < 0) {
+        col = uW.x * skyCol(0, y) + uW.y * skyCol(1, y) + uW.z * skyCol(2, y);
+      } else {
+        // Below its skyline a dune is shaded from the skyline at faceX, so the lit faces, the dark slip faces and
+        // the crest lines run down the dune toward us in long curves.
+        float d = r - y, a = y - near, hw = 0.12 + 0.2 * LAY2[li].x, xs = faceX(li, x, d);
+        float ra = ridge(li, xs - hw), r0 = ridge(li, xs), rb = ridge(li, xs + hw);
+        float sl = (r0 - ra) / hw, sr = (rb - r0) / hw, slope = 0.5 * (sl + sr), cr = sl > 0.0 && sr < 0.0 ? 1.0 : 0.0;
+        col = uW.x * duneCol(0, li, x, d, slope, cr, a) + uW.y * duneCol(1, li, x, d, slope, cr, a) + uW.z * duneCol(2, li, x, d, slope, cr, a);
+        hzw = LAY2[li].z;
+      }
+      vec2 ds = (vec2(x, y) - uSun.xy) / uSun.z; float d2 = dot(ds, ds);
+      if (li < 0 && d2 < 1.0) col = uSunCol;
+      col += uSunCol * (0.4 * exp(-d2 / 9.0) + 0.14 * exp(-d2 / 60.0)) * hzw * (uW.y + 0.5 * uW.x);
+      vec2 dm = (vec2(x, y) - uMoon.xy) / uMoon.z; float m2 = dot(dm, dm);
+      if (li < 0 && m2 < 1.0) col = vec3(0.82, 0.86, 0.95) * (0.85 - 0.35 * vnoise(dm.x * 2.5 + 7.0, dm.y * 2.5));
+      col += vec3(0.25, 0.3, 0.42) * 0.35 * exp(-m2 / 5.0) * hzw * uW.z;
+      gl_FragColor = vec4(mix(col, uHazeCol, uHaze * hzw * 0.9), 1.0);
+    }`,
+});
+const duneMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), duneMat);
+duneMesh.frustumCulled = false;
+duneMesh.renderOrder = 0;
+scene.add(duneMesh);
+
+const pointUniforms = { uPx: { value: 1 } };
+// kind: 'square' (solid), 'round' (solid disc, sand grains) or 'glow' (soft additive)
+function makeLayer(max, kind) {
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(max * 3), 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(max * 3), 3));
+  geo.setAttribute('size', new THREE.BufferAttribute(new Float32Array(max), 1));
+  geo.setDrawRange(0, 0);
+  const frag = {
+    square: `varying vec3 vCol; void main(){ gl_FragColor = vec4(vCol, 1.0); }`,
+    round: `varying vec3 vCol; void main(){ if (length(gl_PointCoord - 0.5) > 0.5) discard; gl_FragColor = vec4(vCol, 1.0); }`,
+    glow: `varying vec3 vCol; void main(){ float r = length(gl_PointCoord - 0.5) * 2.0; if (r > 1.0) discard; gl_FragColor = vec4(vCol * pow(1.0 - r, 2.0), 1.0); }`,
+  }[kind];
+  const mat = new THREE.ShaderMaterial({
+    uniforms: pointUniforms, depthTest: false, depthWrite: false,
+    transparent: kind === 'glow', blending: kind === 'glow' ? THREE.AdditiveBlending : THREE.NormalBlending,
+    vertexShader: `
+      attribute vec3 color; attribute float size; uniform float uPx; varying vec3 vCol;
+      void main(){ vCol = color; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_PointSize = max(1.0, size * uPx); }`,
+    fragmentShader: frag,
+  });
+  const pts = new THREE.Points(geo, mat);
+  pts.frustumCulled = false;
+  pts.userData.n = 0;
+  return pts;
+}
+const KINDS = ['square', 'square', 'square', 'round', 'round', 'glow'];
+const layers = LAYER_MAX.map((max, i) => makeLayer(max, KINDS[i]));
+layers.forEach((L, i) => { L.renderOrder = i + 1; });
+scene.add(...layers);
+
+function pushPoint(x, y, r, g, b, size, layer) {
+  const L = layers[layer], geo = L.geometry, n = L.userData.n;
+  if (n >= geo.attributes.size.count) return;
+  geo.attributes.position.array.set([x, y, 0], n * 3);
+  geo.attributes.color.array.set([r, g, b], n * 3);
+  geo.attributes.size.array[n] = size;
+  L.userData.n = n + 1;
+}
+function commit(ids) {
+  for (const i of ids) {
+    const geo = layers[i].geometry;
+    geo.setDrawRange(0, layers[i].userData.n);
+    for (const k of ['position', 'color', 'size']) geo.attributes[k].needsUpdate = true;
+  }
+}
+const DYNAMIC_LAYERS = [0, 1, 2, 3, 4, 5];
+function uploadDynamic() {
+  for (const i of DYNAMIC_LAYERS) layers[i].userData.n = 0;
+  emitDynamic(sim, pushPoint);
+  commit(DYNAMIC_LAYERS);
+}
+
+// ---------- simulation state ----------
+let sim = null;
+let lastClick = '';
+
+function syncView() {
+  duneUniforms.uSize.value.set(sim.Wu, sim.Hu);
+  duneUniforms.uW.value.set(sim.w[0], sim.w[1], sim.w[2]);
+  duneUniforms.uHaze.value = sim.haze;
+  duneUniforms.uHazeCol.value.set(...hazeCol(sim));
+  duneUniforms.uTime.value = sim.t;
+  const sky = skyBodies(sim);
+  duneUniforms.uSun.value.set(...sky.sun);
+  duneUniforms.uSunCol.value.set(...sky.sunCol);
+  duneUniforms.uMoon.value.set(...sky.moon);
+  duneMesh.scale.set(sim.Wu, sim.Hu, 1);
+  duneMesh.position.set(sim.Wu / 2, sim.Hu / 2, 0);
+  camera.left = 0; camera.right = sim.Wu; camera.top = sim.Hu; camera.bottom = 0;
+  camera.updateProjectionMatrix();
+}
+// The ridge tables and crests follow the view's width, so a new size starts the desert again.
+function restart() {
+  sim = makeSim(aspect, SEED, state.time, state.wind);
+  lastClick = '';
+}
+function changeTime(t) {
+  if (!TIMES.includes(t)) return;
+  state.time = t;
+  setTime(sim, t);
+}
+function changeWind(m) {
+  if (!WIND_MODES.includes(m)) return;
+  state.wind = m;
+  setWind(sim, m);
+}
+
+function resize() {
+  const w = window.innerWidth, h = window.innerHeight, dpr = renderer.getPixelRatio();
+  renderer.setSize(w, h, false);
+  const size = CELL_SIZES[state.cellIdx];
+  const cw = Math.round(size * dpr), ch = Math.round(size * 1.75 * dpr);
+  const cols = Math.ceil((w * dpr) / cw), rows = Math.ceil((h * dpr) / ch);
+  grid = { cols, rows, cw, ch };
+  // 2 texels per cell across and 3.5 down, so a texel is square on screen and round points stay round.
+  const rw = cols * 2, rh = Math.round(rows * 3.5);
+  if (rt) rt.dispose();
+  rt = new THREE.WebGLRenderTarget(rw, rh, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false });
+  asciiUniforms.uScene.value = rt.texture;
+  if (asciiUniforms.uAtlas.value) asciiUniforms.uAtlas.value.dispose();
+  asciiUniforms.uAtlas.value = buildAtlas(cw, ch);
+  asciiUniforms.uGrid.value.set(cols, rows);
+  asciiUniforms.uCell.value.set(cw, ch);
+  pointUniforms.uPx.value = rh / WORLD_H;
+  const newAspect = (cols * cw) / (rows * ch);
+  const changed = Math.abs(newAspect - aspect) > 1e-6;
+  aspect = newAspect;
+  if (sim && changed) restart();
+}
+
+// ---------- screenshot + recording ----------
+let wantShot = false, recorder = null, chunks = [];
+function download(blob, name) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+function toggleRecord() {
+  if (recorder) { recorder.stop(); return; }
+  if (typeof MediaRecorder === 'undefined') return;
+  const stream = canvas.captureStream(30);
+  const type = ['video/mp4;codecs=avc1', 'video/webm;codecs=vp9', 'video/webm'].find((m) => MediaRecorder.isTypeSupported(m));
+  if (!type) return;
+  recorder = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 8e6 });
+  chunks = [];
+  recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+  recorder.onstop = () => {
+    download(new Blob(chunks, { type }), `desert-dunes.${type.startsWith('video/mp4') ? 'mp4' : 'webm'}`);
+    recorder = null; state.recording = false;
+    syncPanel();
+  };
+  recorder.start(); state.recording = true;
+}
+
+// ---------- input ----------
+const hint = document.getElementById('hint');
+const hideHint = () => hint.classList.add('gone');
+function clickAt(clientX, clientY) {
+  const rect = canvas.getBoundingClientRect();
+  const x = (clientX - rect.left) / rect.width * sim.Wu;
+  const y = (1 - (clientY - rect.top) / rect.height) * sim.Hu;
+  lastClick = poke(sim, x, y);
+}
+function caravanNow() { lastClick = sendCaravan(sim); }
+canvas.addEventListener('pointerdown', (e) => { hideHint(); canvas.focus(); clickAt(e.clientX, e.clientY); });
+window.addEventListener('keydown', (e) => {
+  const k = e.key.toLowerCase();
+  // A focused panel button or slider keeps Space, Enter and the arrows for itself.
+  const inControl = e.target instanceof HTMLButtonElement || e.target instanceof HTMLInputElement;
+  if (inControl && (k === ' ' || k === 'enter' || k.startsWith('arrow'))) return;
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  hideHint();
+  if (k === ' ') { state.paused = !state.paused; e.preventDefault(); }
+  else if (k === 'r') restart();
+  else if (k === 't') changeTime(TIMES[(TIMES.indexOf(state.time) + 1) % TIMES.length]);
+  else if (k === 'w') changeWind(WIND_MODES[(WIND_MODES.indexOf(state.wind) + 1) % WIND_MODES.length]);
+  else if (k === 'c') caravanNow();
+  else if (k === 'h') { state.cellIdx = (state.cellIdx + 1) % CELL_SIZES.length; resize(); }
+  else if (k === 's') wantShot = true;
+  else if (k === 'v') toggleRecord();
+  else return;
+  syncPanel();
+});
+window.addEventListener('resize', resize);
+
+/* ---------- panel ---------- */
+const menu = document.getElementById('menu');
+const panel = document.getElementById('panel');
+const cellInput = document.getElementById('cell'), cellOut = document.getElementById('cell-v');
+const recBtn = document.getElementById('rec');
+panel.addEventListener('submit', (e) => e.preventDefault());
+menu.addEventListener('click', () => {
+  const open = panel.hidden;
+  panel.hidden = !open;
+  menu.setAttribute('aria-expanded', String(open));
+});
+for (const b of panel.querySelectorAll('[data-time]')) {
+  b.addEventListener('click', () => { changeTime(b.dataset.time); syncPanel(); });
+}
+for (const b of panel.querySelectorAll('[data-wind]')) {
+  b.addEventListener('click', () => { changeWind(b.dataset.wind); syncPanel(); });
+}
+document.getElementById('caravan').addEventListener('click', caravanNow);
+cellInput.max = String(CELL_SIZES.length - 1);
+cellInput.addEventListener('input', () => { state.cellIdx = Number(cellInput.value); resize(); syncPanel(); });
+document.getElementById('shot').addEventListener('click', () => { wantShot = true; });
+recBtn.addEventListener('click', () => { toggleRecord(); syncPanel(); });
+
+// Keys and buttons change the same state; this copies it back into the panel.
+function syncPanel() {
+  for (const b of panel.querySelectorAll('[data-time]')) b.setAttribute('aria-pressed', String(b.dataset.time === state.time));
+  for (const b of panel.querySelectorAll('[data-wind]')) b.setAttribute('aria-pressed', String(b.dataset.wind === state.wind));
+  cellInput.value = String(state.cellIdx);
+  cellOut.textContent = `${CELL_SIZES[state.cellIdx]} px`;
+  recBtn.setAttribute('aria-pressed', String(state.recording));
+}
+
+// ---------- overlays ----------
+const hudBL = document.getElementById('hud-bl'), hudTR = document.getElementById('hud-tr'),
+      hudTL = document.getElementById('hud-tl'), visitsEl = document.getElementById('visits');
+function statusLine() {
+  const second = `index.html · ${CELL_SIZES[state.cellIdx]}px cells · grid ${grid.cols}×${grid.rows}${state.paused ? ' · paused' : ''}${lastClick ? ` · last click: ${lastClick}` : ''}`;
+  return `${statusText(sim)}\n${second}`;
+}
+function updateOverlays() {
+  hudBL.textContent = statusLine();
+  hudTR.textContent = `◆ t ${sim.t.toFixed(2).padStart(5, '0')}s`;
+  hudTL.textContent = state.recording ? '● REC (V to stop)' : '';
+  // The visit counter shares the top-left with the REC line, so it steps aside while a recording runs.
+  visitsEl.hidden = state.recording || !visitsEl.textContent;
+}
+
+// ---------- loop ----------
+function draw() {
+  syncView();
+  uploadDynamic();
+  renderer.setRenderTarget(rt); renderer.render(scene, camera);
+  renderer.setRenderTarget(null); renderer.render(asciiScene, screenCam);
+  if (wantShot) { wantShot = false; canvas.toBlob((b) => b && download(b, 'desert-dunes.png')); }
+  updateOverlays();
+}
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  if (!state.paused) stepSim(sim, dt);
+  draw();
+  requestAnimationFrame(frame);
+}
+
+resize();
+restart();
+syncPanel();
+requestAnimationFrame(frame);
+// Test hook. drawAt(t) restarts the desert, runs it to t seconds in 1/30 s steps, pauses and draws that frame
+// (background tabs throttle requestAnimationFrame).
+window.__dunes = { state, sim: () => sim, setTime: changeTime, setWind: changeWind, poke: (x, y) => poke(sim, x, y),
+  sendCaravan: () => sendCaravan(sim), grid: () => grid,
+  drawAt: (t) => { restart(); while (sim.t + 1e-9 < t) stepSim(sim, Math.min(1 / 30, t - sim.t)); state.paused = true; draw(); return hudBL.textContent; } };
+
+// visit counter: one visit per browser per day, counted by functions/api/visits.js on Cloudflare.
+// If the counter cannot be reached (for example on a local server) it stays hidden.
+(async function showVisits() {
+  const el = document.getElementById('visits');
+  const key = 'desertdunes-visit-day';
+  const today = new Date().toISOString().slice(0, 10);
+  let counted = false;
+  try { counted = localStorage.getItem(key) === today; } catch (e) { /* storage blocked: count once per load */ }
+  try {
+    const res = await fetch('/api/visits', { method: counted ? 'GET' : 'POST', headers: { accept: 'application/json' } });
+    if (!res.ok) return;
+    const { count } = await res.json();
+    if (!Number.isFinite(count)) return;
+    try { localStorage.setItem(key, today); } catch (e) { /* fine */ }
+    el.textContent = `${new Intl.NumberFormat('en-US').format(count)} ${count === 1 ? 'visit' : 'visits'}`;
+    el.hidden = state.recording;   // updateOverlays owns this from here on, once per frame
+  } catch (e) { /* no counter: nothing to show */ }
+})();
+</script>
+</body>
+</html>
